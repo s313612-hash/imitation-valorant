@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-    <title>VALORANT 2D Aim Range - Reflex Edition</title>
+    <title>VALORANT 2D Aim Range - Dynamic Tempo</title>
     <link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -248,12 +248,11 @@
         const uiTime = document.getElementById('ui-time');
 
         const MAX_BOTS = 30;
-        const SPAWN_DELAY = 1000; // 每個難度固定延遲 1 秒出下一隻
         
         let currentScore = 0;
         let botsSpawned = 0;
         let shotsFired = 0;
-        let targetDuration = 1000; 
+        let targetDuration = 1000; // 核心難度時間（會動態作為出怪延遲時間）
         
         let targetElement = null;
         let botTimeout = null;
@@ -361,10 +360,7 @@
                 if(child.id !== 'crosshair') child.remove();
             });
 
-            // 清除可能殘留的計時器
             clearAllTimers();
-
-            // 直接進入第一隻的生成流程
             spawnBot();
         }
 
@@ -429,10 +425,10 @@
 
             removeCurrentBot();
             
-            // 擊中後，原地等待 1 秒再出下一隻
+            // 擊中後，等待與難度相同的時間（targetDuration）再出下一隻
             if (botsSpawned < MAX_BOTS) {
-                uiTime.innerText = "WAIT.."; // 提示等待
-                spawnDelayTimeout = setTimeout(spawnBot, SPAWN_DELAY);
+                uiTime.innerText = "WAIT.."; 
+                spawnDelayTimeout = setTimeout(spawnBot, targetDuration);
             } else {
                 endGame();
             }
@@ -441,10 +437,10 @@
         function missBot() {
             removeCurrentBot();
             
-            // 沒擊中（時間到），一樣原地等待 1 秒再出下一隻
+            // 沒擊中（時間到），同樣等待與難度相同的時間（targetDuration）再出下一隻
             if (botsSpawned < MAX_BOTS) {
-                uiTime.innerText = "WAIT.."; // 提示等待
-                spawnDelayTimeout = setTimeout(spawnBot, SPAWN_DELAY);
+                uiTime.innerText = "WAIT.."; 
+                spawnDelayTimeout = setTimeout(spawnBot, targetDuration);
             } else {
                 endGame();
             }
