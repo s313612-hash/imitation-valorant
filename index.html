@@ -1,0 +1,486 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VALORANT 2D Aim Range - Reflex Edition</title>
+    <link href="https://fonts.googleapis.com/css2?family=Teko:wght@400;600&family=Roboto:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --val-red: #ff4655;
+            --val-dark: #111111;
+            --val-panel: #0f1923;
+            --val-text: #ece8e1;
+            --val-cyan: #6dd8d6;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-drag: none;
+            touch-action: manipulation;
+        }
+
+        body {
+            background-color: var(--val-dark);
+            color: var(--val-text);
+            font-family: 'Roboto', sans-serif;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            background-image: linear-gradient(rgba(15, 25, 35, 0.8) 1px, transparent 1px),
+            linear-gradient(90deg, rgba(15, 25, 35, 0.8) 1px, transparent 1px);
+            background-size: 30px 30px;
+            padding: 10px;
+        }
+
+        h1, h2, .hud-highlight {
+            font-family: 'Teko', sans-serif;
+            letter-spacing: 2px;
+        }
+
+        /* 主選單 */
+        #menu-ui, #result-screen {
+            background: var(--val-panel);
+            padding: 40px 50px;
+            border: 1px solid #333;
+            border-top: 4px solid var(--val-red);
+            text-align: center;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.8);
+            z-index: 10;
+            width: 100%;
+            max-width: 500px;
+        }
+
+        h1 {
+            font-size: 3.5rem;
+            color: var(--val-red);
+            margin-bottom: 20px;
+            text-transform: uppercase;
+        }
+
+        .setting-group {
+            margin-bottom: 30px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .setting-group label {
+            font-weight: bold;
+            color: #888;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        select {
+            background: #1a2733;
+            color: var(--val-text);
+            border: 1px solid #445;
+            padding: 12px 20px;
+            font-size: 1.1rem;
+            font-family: 'Roboto', sans-serif;
+            outline: none;
+            cursor: pointer;
+            width: 100%;
+            max-width: 250px;
+        }
+
+        .btn {
+            background-color: var(--val-red);
+            color: #fff;
+            border: none;
+            padding: 15px 40px;
+            font-size: 1.5rem;
+            font-family: 'Teko', sans-serif;
+            cursor: pointer;
+            transition: 0.1s;
+            position: relative;
+            width: 100%;
+        }
+
+        .btn:hover {
+            background-color: #ff5e6b;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(255, 70, 85, 0.4);
+        }
+
+        .btn::after {
+            content: '';
+            position: absolute;
+            top: 0; left: -5px;
+            width: 4px; height: 100%;
+            background: var(--val-text);
+        }
+
+        /* 遊戲區域 */
+        #game-container {
+            display: none;
+            flex-direction: column;
+            width: 100%;
+            max-width: 1000px;
+        }
+
+        #hud {
+            display: flex;
+            justify-content: space-between;
+            padding: 10px 20px;
+            background: var(--val-panel);
+            border-bottom: 2px solid #333;
+            font-size: 1.5rem;
+            color: #aaa;
+        }
+
+        .hud-highlight {
+            color: var(--val-text);
+            font-size: 2rem;
+        }
+
+        #game-area {
+            position: relative;
+            width: 100%;
+            height: 60vh;
+            min-height: 400px;
+            background: #18222d;
+            overflow: hidden;
+            cursor: crosshair;
+            box-shadow: inset 0 0 50px rgba(0,0,0,0.9);
+            border: 1px solid #333;
+            touch-action: none;
+        }
+
+        /* 電腦版才顯示的特戰準心 */
+        @media (pointer: fine) {
+            #game-area {
+                cursor: none;
+            }
+            #crosshair {
+                position: absolute;
+                width: 24px; height: 24px;
+                pointer-events: none;
+                transform: translate(-50%, -50%);
+                z-index: 999;
+                transition: width 0.05s, height 0.05s;
+                display: block;
+            }
+            #crosshair::before, #crosshair::after {
+                content: '';
+                position: absolute;
+                background-color: var(--val-cyan);
+            }
+            #crosshair::before { top: 0; left: 11px; width: 2px; height: 24px; }
+            #crosshair::after { top: 11px; left: 0; width: 24px; height: 2px; }
+            #crosshair.firing { width: 32px; height: 32px; }
+            #crosshair.firing::before { left: 15px; }
+            #crosshair.firing::after { top: 15px; }
+        }
+        
+        @media (pointer: coarse) {
+            #crosshair { display: none; }
+        }
+
+        /* 機器人目標 */
+        .target {
+            position: absolute;
+            width: 80px;  
+            height: 120px; 
+            background-image: url('bot.png'); 
+            background-size: contain; 
+            background-repeat: no-repeat;
+            background-position: center;
+            cursor: pointer;
+            z-index: 50;
+            filter: drop-shadow(0 0 8px rgba(109, 216, 214, 0.3));
+        }
+
+        .hidden { display: none !important; }
+    </style>
+</head>
+<body>
+
+    <div id="menu-ui">
+        <h1>THE RANGE</h1>
+        <div class="setting-group">
+            <label for="difficulty">速度設定 (SPEED)</label>
+            <select id="difficulty">
+                <option value="1000">簡單 EASY (1.0s)</option>
+                <option value="750">中等 MEDIUM (0.75s)</option>
+                <option value="500">困難 HARD (0.5s)</option>
+            </select>
+        </div>
+        <button id="start-btn" class="btn">開始練習</button>
+    </div>
+
+    <div id="game-container">
+        <div id="hud">
+            <div>擊殺: <span id="ui-score" class="hud-highlight">0</span></div>
+            <div>時間: <span id="ui-time" class="hud-highlight">0.00</span></div>
+            <div>剩餘: <span id="ui-bots" class="hud-highlight">30</span></div>
+        </div>
+        
+        <div id="game-area">
+            <div id="crosshair"></div>
+        </div>
+    </div>
+
+    <div id="result-screen" class="hidden">
+        <h2>練習結算 (REPORT)</h2>
+        <div class="result-stat">擊敗機器人: <span id="res-score" class="hud-highlight">0</span> / 30</div>
+        <div class="result-stat">開火總數: <span id="res-shots" class="hud-highlight">0</span></div>
+        <div class="result-stat">命中率 (ACC): <span id="res-acc" class="hud-highlight" style="color: var(--val-cyan);">0</span>%</div>
+        <button id="restart-btn" class="btn" style="margin-top: 20px;">返回大廳</button>
+    </div>
+
+    <script>
+        const menuUI = document.getElementById('menu-ui');
+        const gameContainer = document.getElementById('game-container');
+        const resultScreen = document.getElementById('result-screen');
+        const gameArea = document.getElementById('game-area');
+        const crosshair = document.getElementById('crosshair');
+        
+        const uiScore = document.getElementById('ui-score');
+        const uiBots = document.getElementById('ui-bots');
+        const uiTime = document.getElementById('ui-time');
+
+        const MAX_BOTS = 30;
+        const SPAWN_DELAY = 1000; // 每個難度固定延遲 1 秒出下一隻
+        
+        let currentScore = 0;
+        let botsSpawned = 0;
+        let shotsFired = 0;
+        let targetDuration = 1000; 
+        
+        let targetElement = null;
+        let botTimeout = null;
+        let countdownInterval = null;
+        let spawnDelayTimeout = null;
+        let currentBotStartTime = 0;
+
+        let audioCtx = null;
+
+        function initAudio() {
+            try {
+                if (!audioCtx) {
+                    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+                }
+                if (audioCtx.state === 'suspended') {
+                    audioCtx.resume();
+                }
+            } catch (e) {
+                console.log("Audio context block bypassed.");
+            }
+        }
+
+        function playGunSound() {
+            if(!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                osc.type = 'square';
+                osc.frequency.setValueAtTime(150, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(40, audioCtx.currentTime + 0.1);
+                gainNode.gain.setValueAtTime(0.3, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.1);
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.1);
+            } catch(e) {}
+        }
+
+        function playKillSound() {
+            if(!audioCtx) return;
+            try {
+                const osc = audioCtx.createOscillator();
+                const gainNode = audioCtx.createGain();
+                osc.type = 'sine';
+                osc.frequency.setValueAtTime(1200, audioCtx.currentTime);
+                osc.frequency.exponentialRampToValueAtTime(600, audioCtx.currentTime + 0.2);
+                gainNode.gain.setValueAtTime(0.5, audioCtx.currentTime);
+                gainNode.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.2);
+                osc.connect(gainNode);
+                gainNode.connect(audioCtx.destination);
+                osc.start();
+                osc.stop(audioCtx.currentTime + 0.2);
+            } catch(e) {}
+        }
+
+        // 準心跟隨
+        gameArea.addEventListener('pointermove', (e) => {
+            if (e.pointerType === 'mouse') {
+                const rect = gameArea.getBoundingClientRect();
+                const x = e.clientX - rect.left;
+                const y = e.clientY - rect.top;
+                crosshair.style.left = `${x}px`;
+                crosshair.style.top = `${y}px`;
+            }
+        });
+
+        // 背景點擊 (空槍)
+        gameArea.addEventListener('pointerdown', (e) => {
+            initAudio(); 
+            shotsFired++;
+            playGunSound();
+            
+            if (e.pointerType === 'mouse') {
+                crosshair.classList.add('firing');
+                setTimeout(() => { crosshair.classList.remove('firing'); }, 80);
+            }
+        });
+
+        document.getElementById('start-btn').addEventListener('click', () => {
+            initAudio();
+            startGame();
+        });
+        
+        document.getElementById('restart-btn').addEventListener('click', () => {
+            resultScreen.classList.add('hidden');
+            menuUI.classList.remove('hidden');
+        });
+
+        function startGame() {
+            currentScore = 0;
+            botsSpawned = 0;
+            shotsFired = 0;
+            targetDuration = parseInt(document.getElementById('difficulty').value);
+
+            uiScore.innerText = currentScore;
+            uiBots.innerText = MAX_BOTS;
+            uiTime.innerText = (targetDuration / 1000).toFixed(2);
+            
+            menuUI.classList.add('hidden');
+            resultScreen.classList.add('hidden');
+            gameContainer.style.display = 'flex';
+            
+            Array.from(gameArea.children).forEach(child => {
+                if(child.id !== 'crosshair') child.remove();
+            });
+
+            // 清除可能殘留的計時器
+            clearAllTimers();
+
+            // 直接進入第一隻的生成流程
+            spawnBot();
+        }
+
+        function spawnBot() {
+            if (botsSpawned >= MAX_BOTS) {
+                endGame();
+                return;
+            }
+
+            botsSpawned++;
+            uiBots.innerText = MAX_BOTS - botsSpawned + 1;
+
+            targetElement = document.createElement('div');
+            targetElement.classList.add('target');
+
+            const areaWidth = gameArea.clientWidth;
+            const areaHeight = gameArea.clientHeight;
+            const targetWidth = 80;
+            const targetHeight = 120;
+
+            const randomX = Math.floor(Math.random() * (areaWidth - targetWidth));
+            const randomY = Math.floor(Math.random() * (areaHeight - targetHeight));
+
+            targetElement.style.left = `${randomX}px`;
+            targetElement.style.top = `${randomY}px`;
+
+            targetElement.addEventListener('pointerdown', hitBot);
+
+            gameArea.appendChild(targetElement);
+            startBotTimers();
+        }
+
+        function startBotTimers() {
+            currentBotStartTime = Date.now();
+
+            countdownInterval = setInterval(() => {
+                const elapsed = Date.now() - currentBotStartTime;
+                let timeLeft = (targetDuration - elapsed) / 1000;
+                if (timeLeft < 0) timeLeft = 0;
+                uiTime.innerText = timeLeft.toFixed(2); 
+            }, 50);
+
+            botTimeout = setTimeout(() => {
+                missBot();
+            }, targetDuration);
+        }
+
+        function hitBot(event) {
+            event.stopPropagation(); 
+            
+            shotsFired++;
+            currentScore++;
+            uiScore.innerText = currentScore;
+
+            playGunSound();
+            setTimeout(playKillSound, 20); 
+            
+            if (event.pointerType === 'mouse') {
+                crosshair.classList.add('firing');
+                setTimeout(() => { crosshair.classList.remove('firing'); }, 80);
+            }
+
+            removeCurrentBot();
+            
+            // 擊中後，原地等待 1 秒再出下一隻
+            if (botsSpawned < MAX_BOTS) {
+                uiTime.innerText = "WAIT.."; // 提示等待
+                spawnDelayTimeout = setTimeout(spawnBot, SPAWN_DELAY);
+            } else {
+                endGame();
+            }
+        }
+
+        function missBot() {
+            removeCurrentBot();
+            
+            // 沒擊中（時間到），一樣原地等待 1 秒再出下一隻
+            if (botsSpawned < MAX_BOTS) {
+                uiTime.innerText = "WAIT.."; // 提示等待
+                spawnDelayTimeout = setTimeout(spawnBot, SPAWN_DELAY);
+            } else {
+                endGame();
+            }
+        }
+
+        function removeCurrentBot() {
+            clearInterval(countdownInterval);
+            clearTimeout(botTimeout);
+            if (targetElement) {
+                targetElement.remove();
+                targetElement = null;
+            }
+        }
+
+        function clearAllTimers() {
+            clearInterval(countdownInterval);
+            clearTimeout(botTimeout);
+            clearTimeout(spawnDelayTimeout);
+        }
+
+        function endGame() {
+            clearAllTimers();
+            if (targetElement) targetElement.remove();
+            
+            gameContainer.style.display = 'none';
+            resultScreen.classList.remove('hidden');
+
+            let accuracy = 0;
+            if (shotsFired > 0) {
+                accuracy = ((currentScore / shotsFired) * 100).toFixed(1);
+            }
+
+            document.getElementById('res-score').innerText = currentScore;
+            document.getElementById('res-shots').innerText = shotsFired;
+            document.getElementById('res-acc').innerText = accuracy;
+        }
+    </script>
+</body>
+</html>
